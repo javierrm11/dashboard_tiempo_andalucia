@@ -95,11 +95,17 @@ def obtener_datos_meteorologicos():
         return None
 
 
-# ── Session state ─────────────────────────────────────────────────────────────
+# ── Session state
+
+# Si no tenemos historial de datos en la sesión, lo inicializamos como lista vacía.
 if "historial" not in st.session_state:
     st.session_state["historial"] = []
+
+# Si no tenemos registrada la última actualización, la inicializamos a 0 para forzar la primera carga.
 if "ultima_actualizacion" not in st.session_state:
-    st.session_state["ultima_actualizacion"] = 0  # epoch; 0 fuerza la primera carga
+    st.session_state["ultima_actualizacion"] = 0
+
+# Si no tenemos registrada la hora de inicio de sesión, la inicializamos con el tiempo actual formateado como HH:MM:SS.
 if "inicio_sesion" not in st.session_state:
     st.session_state["inicio_sesion"] = pd.Timestamp.now().strftime("%H:%M:%S")
 
@@ -131,8 +137,7 @@ datos_anteriores = st.session_state["historial"][-2]["datos"] if len(st.session_
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 # En la barra lateral, el usuario puede seleccionar la provincia que quiere analizar (o todas) y la variable que quiere comparar en el gráfico de barras.
 with st.sidebar:
-    st.title("⚙️ Configuración")
-    st.divider()
+    st.title("Configuración")
 
     # Radio buttons: afectan KPIs y gráficos simultáneamente
     ciudad_sel = st.radio(
@@ -142,18 +147,9 @@ with st.sidebar:
 
     st.divider()
 
-    # Selector de variable para el gráfico de barras comparativo
-    variable_sel = st.radio(
-        "Variable en gráfico de barras",
-        VARIABLES,
-    )
-
-    st.divider()
-
-    st.info(f"Actualización cada **{INTERVALO_SEGUNDOS // 60} min**")
-    st.divider()
     st.caption(f"Ejecutado desde: {st.session_state['inicio_sesion']}")
     st.caption(f"Última actualización: {st.session_state['historial'][-1]['tiempo']}")
+    st.info(f"Actualización cada **{INTERVALO_SEGUNDOS // 60} min**")
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -187,74 +183,81 @@ for col, variable in zip(cols, VARIABLES):
 
 st.divider()
 
+# ── Mapa de distribución geográfica ──────────────────────────────────────────
+st.subheader("Distribución geográfica")
+variable_sel = st.selectbox("Variable", VARIABLES)
 
-# ── Gráfico de barras: comparativa actual entre provincias ───────────────────
-st.subheader(f"Comparativa actual — {variable_sel}")
 
-df_barras = pd.DataFrame({
-    "Ciudad":     [d["Ciudad"]     for d in datos_tiempo],
-    variable_sel: [d[variable_sel] for d in datos_tiempo],
-})
+df_mapa = pd.DataFrame([
+    {
+        "Ciudad":    d["Ciudad"],
+        "lat":       CIUDADES[d["Ciudad"]][0],
+        "lon":       CIUDADES[d["Ciudad"]][1],
+        variable_sel: round(d[variable_sel], 1),
+    }
+    for d in datos_tiempo
+])
 
-if ciudad_sel == "Todas las provincias":
-    fig_barras = px.bar(
-        df_barras,
-        x="Ciudad", y=variable_sel,
-        title=f"{variable_sel} actual por provincia",
-        template="plotly_dark",
-        color="Ciudad",
-        color_discrete_sequence=px.colors.qualitative.Plotly,
-        labels={"Ciudad": "Provincia", variable_sel: f"{variable_sel} ({UNIDADES[variable_sel]})"},
-    )
-else:
-    df_barras["Selección"] = df_barras["Ciudad"].apply(
-        lambda c: "Seleccionada" if c == ciudad_sel else "Resto"
-    )
-    fig_barras = px.bar(
-        df_barras,
-        x="Ciudad", y=variable_sel,
-        title=f"{variable_sel} actual por provincia",
-        template="plotly_dark",
-        color="Selección",
-        color_discrete_map={"Seleccionada": "#f97316", "Resto": "#4f6bac"},
-        labels={"Ciudad": "Provincia", variable_sel: f"{variable_sel} ({UNIDADES[variable_sel]})"},
-    )
-
-fig_barras.update_layout(
-    showlegend=(ciudad_sel == "Todas las provincias"),
-    xaxis_title="Provincia",
-    yaxis_title=f"{variable_sel} ({UNIDADES[variable_sel]})",
+fig_mapa = px.scatter_mapbox(
+    df_mapa,
+    lat="lat", lon="lon",
+    color=variable_sel,
+    hover_name="Ciudad",
+    hover_data={variable_sel: True, "lat": False, "lon": False},
+    color_continuous_scale="plasma",
+    zoom=6,
+    center={"lat": 37.5, "lon": -4.5},
+    mapbox_style="open-street-map",
+    labels={"lat": False, "lon": False},
 )
-st.plotly_chart(fig_barras, use_container_width=True)
+fig_mapa.update_traces(marker_size=18)
+fig_mapa.update_layout(template="plotly_dark", height=450)
+st.plotly_chart(fig_mapa, use_container_width=True)
 
 st.divider()
+
 
 # ── Evolución histórica: una gráfica por cada variable ────────────────────────
 st.subheader(f"Evolución histórica — {ciudad_sel}")
 
-# DataFrame con todas las variables para cada instante del historial
-df_hist = pd.DataFrame([
-    {"tiempo": p["tiempo"], **{v: valor_actual(p["datos"], ciudad_sel, v) for v in VARIABLES}}
-    for p in st.session_state["historial"]
-    if p["datos"] is not None
-])
-
-# Grid 3 columnas × 2 filas → 6 gráficas, una por variable
 for i in range(0, len(VARIABLES), 3):
     cols_graf = st.columns(3)
     for col, variable in zip(cols_graf, VARIABLES[i:i+3]):
-        fig = px.line(
-            df_hist,
-            x="tiempo",
-            y=variable,
-            title=variable,
-            template="plotly_dark",
-            markers=True,
-            labels={"tiempo": "Hora", variable: UNIDADES[variable]},
-        )
-        fig.update_traces(line_color="#f97316", marker_color="#f97316")
-        fig.update_layout(showlegend=False)
+        if ciudad_sel == "Todas las provincias":
+            df_var = pd.DataFrame([
+                {"tiempo": p["tiempo"], "Ciudad": d["Ciudad"], variable: d[variable]}
+                for p in st.session_state["historial"]
+                if p["datos"] is not None
+                for d in p["datos"]
+            ])
+            fig = px.line(
+                df_var,
+                x="tiempo", y=variable, color="Ciudad",
+                title=variable,
+                template="plotly_dark",
+                markers=True,
+                labels={"tiempo": "Hora", variable: UNIDADES[variable], "Ciudad": "Provincia"},
+                color_discrete_sequence=px.colors.qualitative.Plotly,
+            )
+        else:
+            df_var = pd.DataFrame([
+                {"tiempo": p["tiempo"], variable: valor_ciudad(p["datos"], ciudad_sel, variable)}
+                for p in st.session_state["historial"]
+                if p["datos"] is not None
+            ])
+            fig = px.line(
+                df_var,
+                x="tiempo", y=variable,
+                title=variable,
+                template="plotly_dark",
+                markers=True,
+                labels={"tiempo": "Hora", variable: UNIDADES[variable]},
+            )
+            fig.update_traces(line_color="#f97316", marker_color="#f97316")
+            fig.update_layout(showlegend=False)
         col.plotly_chart(fig, use_container_width=True)
+
+st.divider()
 
 # ── Tabla resumen ─────────────────────────────────────────────────────────────
 with st.expander("Ver tabla completa de datos"):

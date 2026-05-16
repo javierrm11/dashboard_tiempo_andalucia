@@ -105,23 +105,19 @@ ProyectoFinal/
 
 ### Interfaz y usabilidad
 
-- **Selector de ciudad para KPIs y gráfico de líneas** — Actualmente las tarjetas KPI y el gráfico de evolución temporal están fijados a Almería (`datos_tiempo[0]`). Un `st.selectbox` permitiría explorar cualquier capital sin tocar el código.
-- **Selector de variable meteorológica** — El gráfico de líneas solo muestra temperatura. Añadir un selector para cambiar entre temperatura, humedad, viento, etc. con una sola línea de código haría el dashboard mucho más útil.
-- **Intervalo de refresco configurable** — `INTERVALO_SEGUNDOS` está hardcodeado a 60. Un slider en la barra lateral (`st.sidebar.slider`) permitiría al usuario ajustarlo sin modificar el código.
-- **Mapa coroplético** — Un mapa de Andalucía con los puntos coloreados según la temperatura actual (con `plotly.express.scatter_mapbox` o `folium`) daría una visión geográfica inmediata.
+- **Intervalo de refresco configurable** — `INTERVALO_SEGUNDOS` está hardcodeado a 120. Un `st.sidebar.slider` permitiría al usuario ajustarlo entre 60 y 600 segundos sin tocar el código.
+- **Pestaña de previsión** — Open-Meteo ofrece pronóstico a 7 días sin coste adicional. Añadir una pestaña (`st.tabs`) con la previsión horaria o diaria completaría el dashboard.
 
-### Datos y análisis
+### Alertas y análisis
 
-- **Previsión horaria o diaria** — Open-Meteo ofrece pronóstico a 7 días sin coste adicional. Añadir una pestaña (`st.tabs`) con la previsión completaría el dashboard.
 - **Alertas automáticas** — Mostrar un `st.warning` o `st.error` cuando alguna ciudad supere umbrales definidos (p. ej. temperatura > 40 °C, lluvia > 10 mm, viento > 60 km/h).
-- **Histórico entre todas las ciudades** — El gráfico de líneas actual solo representa la primera ciudad. Plotar una línea por cada capital permitiría comparar su evolución durante la sesión.
 
 ### Persistencia y exportación
 
-- **Persistencia entre sesiones** — El historial se pierde al recargar la página porque vive en `st.session_state`. Guardarlo en un fichero CSV o en la base de datos SQLite ya presente (`.cache.sqlite`) lo haría permanente.
-- **Botón de descarga** — `st.download_button` para exportar el historial de la sesión como CSV con un solo clic.
+- **Persistencia entre sesiones** — El historial se pierde al recargar porque vive en `st.session_state`. Guardarlo periódicamente en un CSV o en la base de datos SQLite ya presente (`.cache.sqlite`) lo haría permanente entre sesiones.
+- **Botón de descarga** — `st.download_button` para exportar el historial acumulado como CSV con un solo clic, sin necesidad de acceder al servidor.
 
-### Calidad del código
+### Calidad del código y despliegue
 
-- **Corregir bug de historial en error** — Si `obtener_datos_meteorologicos()` devuelve `None`, el punto `{"tiempo": ..., "datos": None}` se añade igualmente al historial (línea 100) antes de la comprobación de error (línea 102). Hay que comprobar `datos_tiempo` antes de añadirlo.
-- **Mover coordenadas a un fichero de configuración** — El diccionario `ciudades` podría vivir en un `ciudades.json` separado para facilitar añadir nuevas localidades sin tocar la lógica principal.
+- **Mover coordenadas a fichero de configuración** — El diccionario `CIUDADES` podría vivir en un `ciudades.json` separado, lo que facilitaría añadir nuevas localidades sin tocar la lógica principal.
+- **Dockerización** — Un `Dockerfile` mínimo (`python:3.12-slim` + `pip install -r requirement.txt` + `CMD streamlit run …`) permitiría desplegar el dashboard en cualquier entorno o servicio cloud con un solo comando.
