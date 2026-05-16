@@ -181,36 +181,57 @@ for col, variable in zip(cols, VARIABLES):
     delta   = f"{val - val_ant:+.1f} {unidad}" if val_ant is not None else None
     col.metric(variable, f"{val:.1f} {unidad}", delta=delta)
 
+
+
 st.divider()
 
 # ── Mapa de distribución geográfica ──────────────────────────────────────────
 st.subheader("Distribución geográfica")
 variable_sel = st.selectbox("Variable", VARIABLES)
 
+if ciudad_sel == "Todas las provincias":
+    zoom_mapa   = 6
+    centro_mapa = {"lat": 37.5, "lon": -4.5}
+else:
+    lat_c, lon_c = CIUDADES[ciudad_sel]
+    zoom_mapa   = 10
+    centro_mapa = {"lat": lat_c, "lon": lon_c}
 
 df_mapa = pd.DataFrame([
     {
-        "Ciudad":    d["Ciudad"],
-        "lat":       CIUDADES[d["Ciudad"]][0],
-        "lon":       CIUDADES[d["Ciudad"]][1],
+        "Ciudad":     d["Ciudad"],
+        "lat":        CIUDADES[d["Ciudad"]][0],
+        "lon":        CIUDADES[d["Ciudad"]][1],
         variable_sel: round(d[variable_sel], 1),
     }
     for d in datos_tiempo
 ])
 
+# Tamaño proporcional al valor de la variable (desplazamos para que sea siempre positivo)
+offset = max(0, -df_mapa[variable_sel].min()) + 1
+df_mapa["_size"] = df_mapa[variable_sel] + offset
+
+# Ciudad seleccionada → punto notablemente más grande
+if ciudad_sel != "Todas las provincias":
+    df_mapa["_size"] = df_mapa["_size"].where(
+        df_mapa["Ciudad"] != ciudad_sel,
+        df_mapa["_size"].max() * 3,
+    )
+
 fig_mapa = px.scatter_mapbox(
     df_mapa,
     lat="lat", lon="lon",
     color=variable_sel,
+    size="_size",
+    size_max=35,
     hover_name="Ciudad",
-    hover_data={variable_sel: True, "lat": False, "lon": False},
+    hover_data={variable_sel: True, "lat": False, "lon": False, "_size": False},
     color_continuous_scale="plasma",
-    zoom=6,
-    center={"lat": 37.5, "lon": -4.5},
+    zoom=zoom_mapa,
+    center=centro_mapa,
     mapbox_style="open-street-map",
     labels={"lat": False, "lon": False},
 )
-fig_mapa.update_traces(marker_size=18)
 fig_mapa.update_layout(template="plotly_dark", height=450)
 st.plotly_chart(fig_mapa, use_container_width=True)
 
