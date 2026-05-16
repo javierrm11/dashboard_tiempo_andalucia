@@ -1,0 +1,9 @@
+streamlit
+pandas
+plotly
+requests
+pytz
+openmeteo-requests
+requests-cache
+retry-requests
+numpy
