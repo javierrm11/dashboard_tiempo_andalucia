@@ -1,123 +1,39 @@
-# Dashboard del Tiempo en Andalucía
+# Dashboard Tiempo Andalucía
+![imagen](./imagen.png)
+Dashboard meteorológico en tiempo real para las 8 capitales de provincia andaluzas, construido con **Streamlit** y la API gratuita **Open-Meteo**.
 
-Dashboard interactivo en tiempo real que monitoriza las condiciones meteorológicas actuales de las 8 capitales de provincia de Andalucía. Construido con **Streamlit** y datos de la API abierta **Open-Meteo**.
+## Qué muestra
 
----
+- **KPIs** de temperatura, humedad, lluvia, nubosidad, viento y radiación solar con variación respecto a la captura anterior.
+- **Mapa interactivo** con distribución geográfica de la variable seleccionada.
+- **Gráficas históricas** de evolución por variable a lo largo de la sesión.
+- **Tabla resumen** con máximos y mínimos destacados.
+- Navegación por **tabs**: vista global o por provincia individual.
+- **Actualización automática** cada 2 minutos sin intervención del usuario.
 
-## Características
-
-- **Actualización automática** cada 60 segundos sin intervención del usuario.
-- **Datos en tiempo real** de las 8 capitales andaluzas: Almería, Cádiz, Córdoba, Granada, Huelva, Jaén, Málaga y Sevilla.
-- **Tarjetas KPI** con los valores actuales de temperatura, humedad y precipitación.
-- **Gráfico de líneas** con la evolución de la temperatura a lo largo de la sesión.
-- **Gráfico de barras** comparando la temperatura actual entre todas las capitales.
-- **Historial de sesión** acumulado con `st.session_state` para conservar el histórico entre reruns.
-- **Caché y reintentos** automáticos para garantizar la resiliencia frente a fallos de red.
-
----
-
-## Variables meteorológicas recogidas
-
-| Variable | Unidad |
-|---|---|
-| Temperatura | °C |
-| Humedad relativa | % |
-| Precipitación | mm |
-| Cobertura nubosa | % |
-| Velocidad del viento | km/h |
-| Radiación de onda corta | W/m² |
-
----
-
-## Tecnologías
-
-| Librería | Uso |
-|---|---|
-| `streamlit` | Framework web del dashboard |
-| `pandas` | Manipulación y almacenamiento de datos |
-| `plotly` | Gráficos interactivos |
-| `requests` | Peticiones HTTP a la API |
-| `openmeteo-requests` | Cliente oficial de Open-Meteo |
-| `requests-cache` | Caché de peticiones (TTL 300 s) |
-| `retry-requests` | Reintentos automáticos con backoff (5 intentos) |
-| `pytz` | Gestión de zonas horarias |
-
----
-
-## Fuente de datos
-
-[Open-Meteo](https://open-meteo.com/) — API meteorológica abierta, gratuita y sin necesidad de clave de API.
-
-Endpoint utilizado: `https://api.open-meteo.com/v1/forecast`
-
----
-
-## Instalación y ejecución
-
-### Requisitos previos
-
-- Python 3.9 o superior.
-
-### Pasos
+## Instalación
 
 ```bash
-# 1. Clonar o descargar el proyecto
-cd ProyectoFinal
-
-# 2. Crear y activar un entorno virtual (recomendado)
 python -m venv venv
-venv\Scripts\activate        # Windows
-# source venv/bin/activate   # macOS / Linux
-
-# 3. Instalar dependencias
+venv\Scripts\activate
 pip install -r requirement.txt
-
-# 4. Lanzar la aplicación
 streamlit run dashboard_tiempo_andalucia.py
 ```
 
-El navegador se abrirá automáticamente en `http://localhost:8501`.
+Abre en `http://localhost:8501`.
 
----
+## Stack
 
-## Estructura del proyecto
+| Librería | Uso |
+|---|---|
+| `streamlit` | UI y refresco automático |
+| `plotly` | Mapa y gráficas interactivas |
+| `openmeteo-requests` | Cliente Open-Meteo |
+| `requests-cache` | Caché de peticiones |
+| `retry-requests` | Reintentos con backoff |
+| `pandas` | Manipulación de datos |
 
-```
-ProyectoFinal/
-├── dashboard_tiempo_andalucia.py   # Código principal de la aplicación
-├── requirement.txt                  # Dependencias del proyecto
-├── Readme.md                        # Este fichero
-└── .cache.sqlite                    # Caché local de peticiones (generado automáticamente)
-```
+## Fuente de datos
 
----
-
-## Funcionamiento interno
-
-1. Al arrancar, Streamlit inicializa el historial de datos en `st.session_state`.
-2. Cada 60 segundos se lanza una petición a Open-Meteo por cada capital con caché activa.
-3. Los datos se añaden al historial acumulado de la sesión.
-4. La interfaz se actualiza mostrando KPIs, gráfico de evolución temporal y comparativa entre ciudades.
-
----
-
-## Posibles mejoras
-
-### Interfaz y usabilidad
-
-- **Intervalo de refresco configurable** — `INTERVALO_SEGUNDOS` está hardcodeado a 120. Un `st.sidebar.slider` permitiría al usuario ajustarlo entre 60 y 600 segundos sin tocar el código.
-- **Pestaña de previsión** — Open-Meteo ofrece pronóstico a 7 días sin coste adicional. Añadir una pestaña (`st.tabs`) con la previsión horaria o diaria completaría el dashboard.
-
-### Alertas y análisis
-
-- **Alertas automáticas** — Mostrar un `st.warning` o `st.error` cuando alguna ciudad supere umbrales definidos (p. ej. temperatura > 40 °C, lluvia > 10 mm, viento > 60 km/h).
-
-### Persistencia y exportación
-
-- **Persistencia entre sesiones** — El historial se pierde al recargar porque vive en `st.session_state`. Guardarlo periódicamente en un CSV o en la base de datos SQLite ya presente (`.cache.sqlite`) lo haría permanente entre sesiones.
-- **Botón de descarga** — `st.download_button` para exportar el historial acumulado como CSV con un solo clic, sin necesidad de acceder al servidor.
-
-### Calidad del código y despliegue
-
-- **Mover coordenadas a fichero de configuración** — El diccionario `CIUDADES` podría vivir en un `ciudades.json` separado, lo que facilitaría añadir nuevas localidades sin tocar la lógica principal.
-- **Dockerización** — Un `Dockerfile` mínimo (`python:3.12-slim` + `pip install -r requirement.txt` + `CMD streamlit run …`) permitiría desplegar el dashboard en cualquier entorno o servicio cloud con un solo comando.
+[Open-Meteo](https://open-meteo.com/) — gratuita, sin API key.
+Endpoint: `https://api.open-meteo.com/v1/forecast`
